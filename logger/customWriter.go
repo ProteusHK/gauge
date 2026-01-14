@@ -23,6 +23,17 @@ func (w CustomWriter) Write(p []byte) (n int, err error) {
 	line := string(p)
 	if strings.Contains(line, portPrefix) {
 		text := strings.ReplaceAll(line, "\r\n", "\n")
+
+		// SPIKE: UDS parser — accept unix:/path or numeric port emitted after the prefix
+		if idx := strings.Index(text, portPrefix); idx >= 0 {
+			v := strings.TrimSpace(text[idx+len(portPrefix):])
+			if i := strings.IndexAny(v, " \t\r\n\"}"); i >= 0 { v = v[:i] }
+			if v != "" {
+				w.port <- v
+				return len(p), nil
+			}
+		}
+
 		re := regexp.MustCompile(portPrefix + "([0-9]+)")
 		f := re.FindStringSubmatch(text)
 		if len(f) > 0 {

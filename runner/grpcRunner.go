@@ -336,11 +336,19 @@ func StartGrpcRunner(m *manifest.Manifest, stdout, stderr io.Writer, timeout tim
 	case <-time.After(config.RunnerConnectionTimeout()):
 		return nil, fmt.Errorf("Timed out connecting to %s", m.Language)
 	}
-	logger.Debugf(true, "Attempting to connect to grpc server at port: %s", port)
-	conn, err := grpc.NewClient(fmt.Sprintf("%s:%s", host, port),
+	target := port
+	if strings.HasPrefix(port, "unix:") {
+		pp := strings.TrimPrefix(port, "unix:")
+		if !strings.HasPrefix(pp, "/") { pp = "/" + pp }
+		target = "unix://" + pp
+	} else {
+		target = fmt.Sprintf("%s:%s", host, port)
+	}
+	logger.Debugf(true, "Attempting to connect to grpc server at: %s", target)
+	conn, err := grpc.Dial(target,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithDefaultCallOptions(grpc.MaxCallRecvMsgSize(oneGB), grpc.MaxCallSendMsgSize(oneGB)))
-	logger.Debugf(true, "Successfully made the connection with runner with port: %s", port)
+	logger.Debugf(true, "Successfully made the connection with runner at: %s", target)
 	if err != nil {
 		return nil, err
 	}

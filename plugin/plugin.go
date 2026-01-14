@@ -251,8 +251,14 @@ func startGRPCPlugin(pd *PluginDescriptor, command []string) (*plugin, error) {
 	case <-time.After(config.PluginConnectionTimeout()):
 		return nil, fmt.Errorf("timed out connecting to %s", pd.ID)
 	}
-	logger.Debugf(true, "Attempting to connect to grpc server at port: %s", port)
-	gRPCConn, err := grpc.NewClient(fmt.Sprintf("%s:%s", "127.0.0.1", port),
+	target := port
+	if strings.HasPrefix(port, "unix:") {
+		target = "unix://" + strings.TrimPrefix(port, "unix:")
+	} else if !strings.Contains(port, "/") {
+		target = fmt.Sprintf("%s:%s", "127.0.0.1", port)
+	}
+	logger.Debugf(true, "Attempting to connect to grpc server at: %s", target)
+	gRPCConn, err := grpc.Dial(target,
 		grpc.WithTransportCredentials(insecure.NewCredentials()),
 		grpc.WithDefaultCallOptions(grpc.MaxCallSendMsgSize(1024*1024*1024), grpc.MaxCallRecvMsgSize(1024*1024*1024)))
 	if err != nil {
@@ -270,7 +276,7 @@ func startGRPCPlugin(pd *PluginDescriptor, command []string) (*plugin, error) {
 		plugin.ReporterClient = gauge_messages.NewReporterClient(gRPCConn)
 	}
 
-	logger.Debugf(true, "Successfully made the connection with plugin with port: %s", port)
+	logger.Debugf(true, "Successfully made the connection with plugin at: %s", target)
 	return plugin, nil
 }
 
